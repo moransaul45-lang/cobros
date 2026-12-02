@@ -163,11 +163,17 @@ function App() {
     const form = new FormData(event.currentTarget);
     const email = String(form.get("email") || "").trim().toLowerCase();
     const password = String(form.get("password") || "");
+    const username = String(form.get("username") || "").trim();
     try {
       if (!supabase) throw new Error("Falta configurar Supabase. Sigue los pasos de README.md.");
       if (authMode === "register") {
+        if (!username) throw new Error("Escribe el nombre de usuario que quieres usar.");
         if (password !== form.get("confirmPassword")) throw new Error("Las contraseñas no coinciden.");
-        const { data: result, error } = await supabase.auth.signUp({ email, password });
+        const { data: result, error } = await supabase.auth.signUp({
+          email,
+          password,
+          options: { data: { username } }
+        });
         if (error) throw error;
         if (!result.session) {
           setAuthMessage("Cuenta creada. Revisa tu correo para confirmar la dirección e iniciar sesión.");
@@ -324,7 +330,10 @@ function App() {
   }
 
   const selectedClientData = data.clients.find((client) => client.id === selectedClient);
-  const userName = user?.email?.split("@")[0] || "usuario";
+  const savedUserName = user?.user_metadata?.username;
+  const userName = (typeof savedUserName === "string" ? savedUserName.trim() : "")
+    || user?.email?.split("@")[0]
+    || "usuario";
 
   return (
     <>
@@ -457,6 +466,7 @@ function AuthScreen({ mode, onModeChange, onSubmit, error, message, busy, config
           {error && <div className="alert alert-error" role="alert">{error}</div>}
           {message && <div className="alert alert-success" role="status">{message}</div>}
           <form onSubmit={onSubmit}>
+            {isRegister && <div className="form-field"><label htmlFor="auth-username">Nombre de usuario</label><input id="auth-username" name="username" type="text" autoComplete="nickname" maxLength={40} required placeholder="¿Cómo quieres que te llamemos?" disabled={!configured} /></div>}
             <div className="form-field"><label htmlFor="auth-email">Correo electrónico</label><input id="auth-email" name="email" type="email" autoComplete="email" required placeholder="tu@negocio.com" disabled={!configured} /></div>
             <div className="form-field"><label htmlFor="auth-password">Contraseña</label><div className="password-wrap"><input id="auth-password" name="password" type={showPassword ? "text" : "password"} autoComplete={isRegister ? "new-password" : "current-password"} minLength={8} required placeholder="Mínimo 8 caracteres" disabled={!configured} /><button type="button" className="password-toggle" onClick={() => setShowPassword(!showPassword)} aria-label={showPassword ? "Ocultar contraseña" : "Mostrar contraseña"}>{showPassword ? <EyeOff size={17} /> : <Eye size={17} />}</button></div></div>
             {isRegister && <div className="form-field"><label htmlFor="auth-confirm">Confirmar contraseña</label><input id="auth-confirm" name="confirmPassword" type={showPassword ? "text" : "password"} autoComplete="new-password" minLength={8} required placeholder="Escríbela de nuevo" disabled={!configured} /></div>}
