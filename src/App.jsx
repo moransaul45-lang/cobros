@@ -324,6 +324,7 @@ function App() {
   }
 
   const selectedClientData = data.clients.find((client) => client.id === selectedClient);
+  const userName = user?.email?.split("@")[0] || "usuario";
 
   return (
     <>
@@ -342,7 +343,7 @@ function App() {
           ))}
         </nav>
         <div className="sidebar-bottom">
-          <div className="profile-chip"><span className="avatar"><CircleUserRound size={19} /></span><span className="profile-copy"><strong>{user.email?.split("@")[0]}</strong><small>Cuenta activa</small></span><ChevronDown size={15} /></div>
+          <div className="profile-chip"><span className="avatar"><CircleUserRound size={19} /></span><span className="profile-copy"><strong>{userName}</strong><small>Cuenta activa</small></span><ChevronDown size={15} /></div>
           <button type="button" className="side-link logout-link" onClick={signOut}><LogOut size={18} /><span>Cerrar sesión</span></button>
         </div>
       </aside>
@@ -368,6 +369,7 @@ function App() {
               outstanding={totalOutstanding}
               sales={todayOrders.reduce((sum, order) => sum + Number(order.total), 0)}
               orderCount={todayOrders.length}
+              userName={userName}
               onNavigate={changePage}
               onDeliver={markDelivered}
               clients={data.clients}
@@ -469,7 +471,7 @@ function AuthScreen({ mode, onModeChange, onSubmit, error, message, busy, config
   );
 }
 
-function Dashboard({ orders, pending, outstanding, sales, orderCount, onNavigate, onDeliver, clients }) {
+function Dashboard({ orders, pending, outstanding, sales, orderCount, userName, onNavigate, onDeliver, clients }) {
   const recentOrders = orders.slice(0, 4);
   const monthPrefix = dateOnly().slice(0, 7);
   const monthOrders = orders.filter((order) => order.order_date?.startsWith(monthPrefix));
@@ -486,7 +488,7 @@ function Dashboard({ orders, pending, outstanding, sales, orderCount, onNavigate
       <section className="welcome-hero">
         <div className="welcome-copy">
           <span className="section-eyebrow">TU RESUMEN DE HOY</span>
-          <h1>Un día más,<br /><span>todo bajo control.</span></h1>
+          <h1>BIENVENIDO,<br /><span>{userName}</span></h1>
           <p>Revisa pedidos, entregas y cuentas pendientes desde aquí.</p>
           <button className="button button-light" onClick={() => onNavigate("pedidos")}><Plus size={17} /> Crear un pedido</button>
         </div>
