@@ -16,7 +16,7 @@ Aplicación React + Vite para clientes, catálogo, pedidos, entregas, cobros y r
 5. No pongas la contraseña de la base de datos ni la clave `service_role` en el frontend, `.env.local` o GitHub.
 6. En **Authentication → URL Configuration**, agrega la dirección de tu aplicación a **Site URL** y **Redirect URLs**. Para GitHub Pages usa `https://TU_USUARIO.github.io/TU_REPOSITORIO/`.
 
-El esquema contiene tablas de clientes, productos, pedidos, renglones y pagos; RLS y políticas por usuario; y funciones transaccionales que calculan el precio desde el catálogo, guardan el precio histórico y evitan abonos mayores al saldo.
+El esquema contiene tablas de clientes, productos, pedidos, renglones y pagos; RLS y políticas por usuario; y funciones transaccionales que calculan el precio desde el catálogo, guardan el precio histórico y evitan abonos mayores al saldo. Si ya configuraste la base de datos, vuelve a ejecutar `supabase/schema.sql` para agregar el campo de deuda inicial de clientes existentes.
 
 ## 2. Conectar y probar en tu computadora
 
@@ -60,6 +60,7 @@ Si no tienes Git instalado, puedes instalar **GitHub Desktop** e iniciar sesión
 ## Lógica de datos
 
 - El registro de cliente usa la fecha del servidor Supabase.
+- Los clientes existentes pueden guardarse con su saldo inicial; los abonos y liquidaciones se aplican al saldo junto con los pedidos.
 - Cada pedido conserva nombre y precio de los productos al momento de guardarlo.
 - `create_order` calcula y guarda el importe desde el servidor, dentro de una transacción.
 - `record_payment` serializa los cobros por cliente y no acepta pagos superiores al saldo.

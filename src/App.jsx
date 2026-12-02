@@ -131,14 +131,16 @@ function App() {
   useEffect(() => { void loadData(); }, [loadData]);
 
   const clientBalance = useCallback((clientId) => {
+    const client = data.clients.find((item) => item.id === clientId);
+    const initialBalance = Number(client?.initial_balance || 0);
     const orderTotal = data.orders
       .filter((order) => order.client_id === clientId)
       .reduce((sum, order) => sum + Number(order.total), 0);
     const paid = data.payments
       .filter((payment) => payment.client_id === clientId)
       .reduce((sum, payment) => sum + Number(payment.amount), 0);
-    return Math.max(0, Math.round((orderTotal - paid) * 100) / 100);
-  }, [data.orders, data.payments]);
+    return Math.max(0, Math.round((initialBalance + orderTotal - paid) * 100) / 100);
+  }, [data.clients, data.orders, data.payments]);
 
   const todayOrders = useMemo(
     () => data.orders.filter((order) => order.order_date === dateOnly()),
@@ -213,6 +215,27 @@ function App() {
     });
     if (error) return flash(`No se pudo guardar el cliente: ${error.message}`, "error");
     flash("Cliente guardado con su fecha de registro.");
+    formElement.reset();
+    await loadData();
+  };
+
+  const saveExistingClient = async (event) => {
+    event.preventDefault();
+    const formElement = event.currentTarget;
+    const form = new FormData(formElement);
+    const name = String(form.get("name") || "").trim();
+    const initialBalance = Number(form.get("initial_balance"));
+    if (!name) return flash("Escribe el nombre del cliente.", "error");
+    if (!Number.isFinite(initialBalance) || initialBalance < 0) {
+      return flash("Ingresa una deuda válida, igual o mayor a cero.", "error");
+    }
+    const { error } = await supabase.from("clients").insert({
+      user_id: user.id,
+      name,
+      initial_balance: initialBalance
+    });
+    if (error) return flash(`No se pudo guardar el cliente: ${error.message}`, "error");
+    flash("Cliente existente guardado con su saldo pendiente.");
     formElement.reset();
     await loadData();
   };
@@ -357,6 +380,7 @@ function App() {
               balance={clientBalance}
               editingProduct={editingProduct}
               onSaveClient={saveClient}
+              onSaveExistingClient={saveExistingClient}
               onSaveProduct={saveProduct}
               onEditProduct={setEditingProduct}
               onCancelEdit={() => setEditingProduct(null)}
@@ -525,13 +549,14 @@ function PageHeading({ eyebrow, title, subtitle, action }) {
   return <div className="page-heading"><div><span className="section-eyebrow">{eyebrow}</span><h1>{title}</h1><p>{subtitle}</p></div>{action}</div>;
 }
 
-function CatalogPage({ clients, products, balance, editingProduct, onSaveClient, onSaveProduct, onEditProduct, onCancelEdit, onOpenPayments }) {
+function CatalogPage({ clients, products, balance, editingProduct, onSaveClient, onSaveExistingClient, onSaveProduct, onEditProduct, onCancelEdit, onOpenPayments }) {
   const [tab, setTab] = useState("clientes");
   return (
     <>
       <PageHeading eyebrow="CLIENTES Y PRODUCTOS" title="Tu catálogo" subtitle="Administra las personas y productos que forman parte de tus pedidos." />
       <div className="catalog-tabs" role="tablist">
         <button className={tab === "clientes" ? "catalog-tab active" : "catalog-tab"} onClick={() => setTab("clientes")} role="tab"><Users size={16} /> Clientes <span>{clients.length}</span></button>
+        <button className={tab === "existentes" ? "catalog-tab active" : "catalog-tab"} onClick={() => setTab("existentes")} role="tab"><Users size={16} /> Clientes ya existentes</button>
         <button className={tab === "productos" ? "catalog-tab active" : "catalog-tab"} onClick={() => setTab("productos")} role="tab"><Package size={16} /> Productos <span>{products.length}</span></button>
       </div>
       {tab === "clientes" ? (
@@ -547,6 +572,20 @@ function CatalogPage({ clients, products, balance, editingProduct, onSaveClient,
           </section>
           <section className="surface-card list-card"><CardTitle icon={Users} title="Clientes registrados" subtitle="Consulta sus fechas y saldos." />
             {clients.length ? <div className="record-list">{clients.map((client) => <ClientRow key={client.id} client={client} due={balance(client.id)} onPayments={() => onOpenPayments(client.id)} />)}</div> : <EmptyState icon={Users} title="Aún no hay clientes" text="Agrega tu primer cliente usando el formulario." />}
+          </section>
+        </div>
+      ) : tab === "existentes" ? (
+        <div className="catalog-layout">
+          <section className="surface-card form-card">
+            <CardTitle icon={Plus} title="Agregar cliente existente" subtitle="Registra su nombre y la deuda que ya tiene pendiente." />
+            <form onSubmit={onSaveExistingClient} className="stack-form">
+              <Field label="Nombre del cliente" name="name" required placeholder="Nombre o negocio" />
+              <Field label="Cuánto debe" name="initial_balance" type="number" min="0" step="0.01" required placeholder="0.00" />
+              <button className="button button-primary" type="submit"><Save size={16} /> Guardar cliente existente</button>
+            </form>
+          </section>
+          <section className="surface-card list-card"><CardTitle icon={Users} title="Clientes registrados" subtitle="Abre su saldo para registrar abonos o liquidarlo." />
+            {clients.length ? <div className="record-list">{clients.map((client) => <ClientRow key={client.id} client={client} due={balance(client.id)} onPayments={() => onOpenPayments(client.id)} />)}</div> : <EmptyState icon={Users} title="Aún no hay clientes" text="Agrega un cliente existente usando el formulario." />}
           </section>
         </div>
       ) : (
@@ -640,9 +679,10 @@ function PaymentsPage({ clients, payments, orders, balance, selectedClient, onSe
         </section>
         <section className="surface-card list-card"><CardTitle icon={Receipt} title="Movimientos" subtitle="Historial de pedidos y pagos." />
           <div className="record-list">{[
+            ...(Number(selectedClient.initial_balance) > 0 ? [{ id: selectedClient.id, date: selectedClient.created_at, type: "initial", amount: Number(selectedClient.initial_balance), label: "Saldo inicial", note: "Deuda registrada al agregar al cliente" }] : []),
             ...clientOrders.map((order) => ({ id: order.id, date: order.created_at, type: "order", amount: Number(order.total), label: "Pedido", note: `Entrega ${shortDate(order.delivery_date)}` })),
             ...clientPayments.map((payment) => ({ id: payment.id, date: payment.created_at, type: "payment", amount: Number(payment.amount), label: payment.kind === "full" ? "Liquidación total" : "Abono recibido", note: "Pago registrado" }))
-          ].sort((a, b) => b.date.localeCompare(a.date)).map((item) => <article className="movement-row" key={`${item.type}-${item.id}`}><span className={`record-icon ${item.type === "order" ? "order-record-icon" : "payment-record-icon"}`}>{item.type === "order" ? <ClipboardList size={16} /> : <CreditCard size={16} />}</span><div className="record-main"><strong>{item.label}</strong><small>{item.note} · {dateTime(item.date)}</small></div><strong className={item.type === "order" ? "due-amount" : "clear-amount"}>{item.type === "order" ? "+" : "−"}{money(item.amount)}</strong></article>)}</div>
+          ].sort((a, b) => b.date.localeCompare(a.date)).map((item) => <article className="movement-row" key={`${item.type}-${item.id}`}><span className={`record-icon ${item.type === "payment" ? "payment-record-icon" : "order-record-icon"}`}>{item.type === "payment" ? <CreditCard size={16} /> : item.type === "initial" ? <BadgeDollarSign size={16} /> : <ClipboardList size={16} />}</span><div className="record-main"><strong>{item.label}</strong><small>{item.note} · {dateTime(item.date)}</small></div><strong className={item.type === "payment" ? "clear-amount" : "due-amount"}>{item.type === "payment" ? "−" : "+"}{money(item.amount)}</strong></article>)}</div>
         </section>
       </div>}
     </>

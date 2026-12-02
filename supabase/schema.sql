@@ -6,10 +6,15 @@ create table if not exists public.clients (
   id uuid primary key default gen_random_uuid(),
   user_id uuid not null references auth.users(id) on delete cascade,
   name text not null check (length(trim(name)) between 1 and 100),
+  initial_balance numeric(12, 2) not null default 0 check (initial_balance >= 0),
   phone text,
   notes text,
   created_at timestamptz not null default now()
 );
+
+alter table public.clients
+  add column if not exists initial_balance numeric(12, 2) not null default 0
+  check (initial_balance >= 0);
 
 create table if not exists public.products (
   id uuid primary key default gen_random_uuid(),
@@ -205,8 +210,11 @@ begin
     raise exception 'El cliente no existe o no pertenece a esta cuenta.';
   end if;
 
-  select coalesce(sum(o.total), 0) into v_orders
-    from public.orders o where o.client_id = p_client_id and o.user_id = v_user_id;
+  select c.initial_balance + coalesce(sum(o.total), 0) into v_orders
+    from public.clients c
+    left join public.orders o on o.client_id = c.id and o.user_id = v_user_id
+    where c.id = p_client_id and c.user_id = v_user_id
+    group by c.initial_balance;
   select coalesce(sum(p.amount), 0) into v_paid
     from public.payments p where p.client_id = p_client_id and p.user_id = v_user_id;
   v_balance := greatest(v_orders - v_paid, 0);
