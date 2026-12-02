@@ -453,7 +453,7 @@ function AuthScreen({ mode, onModeChange, onSubmit, error, message, busy, config
       <div className="auth-layout">
         <section className="auth-story">
           <span className="auth-kicker"><Sparkles size={14} /> CONTROL DE TU NEGOCIO, EN UN SOLO LUGAR</span>
-          <h1>Tu negocio se mueve.<br /><span>Tu control también.</span></h1>
+          <h1>EL PODER DEL CONTROL<br /><span>EN LA PALMA DE TU MANO</span><br /><span>"MAX PODER"</span></h1>
           <p>Organiza pedidos, entregas y cobros sin perder de vista cada caja y cada cliente.</p>
           <div className="auth-product-note"><span><Package size={15} /></span><strong>Max Poder Total · 5 en 1</strong><small>Pedidos y catálogo en un solo lugar</small></div>
           <div className="trust-line"><span><Check size={14} /> Seguimiento de entregas</span><span><Check size={14} /> Saldos al día</span></div>
